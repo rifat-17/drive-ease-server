@@ -287,19 +287,11 @@ export const getMyRentals = async (req, res) => {
     // Identify the authenticated renter
     const renterId = new ObjectId(req.user._id);
 
+    // Newest rentals first, with the related car joined in
     const rentals = await rentalsCollection
       .aggregate([
-        // 1. Get only this renter's rentals
-        {
-          $match: { renterId },
-        },
-
-        // 2. Sort newest rentals first
-        {
-          $sort: { createdAt: -1 },
-        },
-
-        // 3. Get car information
+        { $match: { renterId } },
+        { $sort: { createdAt: -1 } },
         {
           $lookup: {
             from: "cars",
@@ -308,32 +300,7 @@ export const getMyRentals = async (req, res) => {
             as: "car",
           },
         },
-
-        // 4. Get owner information
-        {
-          $lookup: {
-            from: "users",
-            localField: "ownerId",
-            foreignField: "_id",
-            as: "owner",
-          },
-        },
-
-        // 5. Convert lookup arrays into objects
-        {
-          $unwind: {
-            path: "$car",
-            preserveNullAndEmptyArrays: true,
-          },
-        },
-        {
-          $unwind: {
-            path: "$owner",
-            preserveNullAndEmptyArrays: true,
-          },
-        },
-
-        // 6. Return only the information we need
+        { $unwind: { path: "$car", preserveNullAndEmptyArrays: true } },
         {
           $project: {
             carId: 1,
@@ -348,19 +315,12 @@ export const getMyRentals = async (req, res) => {
             message: 1,
             status: 1,
             createdAt: 1,
-
             car: {
               brand: "$car.brand",
               model: "$car.model",
               year: "$car.year",
               images: "$car.images",
               pickupLocation: "$car.pickupLocation",
-            },
-
-            owner: {
-              name: "$owner.name",
-              email: "$owner.email",
-              image: "$owner.image",
             },
           },
         },
