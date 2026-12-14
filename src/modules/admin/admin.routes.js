@@ -1,6 +1,11 @@
 import { Router } from 'express';
 
-import { getPendingCars, updateCarStatus, getAllUsers } from './admin.controller.js';
+import {
+  getPendingCars,
+  updateCarStatus,
+  getAllUsers,
+  updateUserBlockStatus,
+} from './admin.controller.js';
 import { verifyToken, verifyAdmin } from '../../middleware/auth.middleware.js';
 
 const router = Router();
@@ -13,5 +18,8 @@ router.patch('/cars/:id/status', verifyToken, verifyAdmin, updateCarStatus);
 
 // Get all users
 router.get('/users', verifyToken, verifyAdmin, getAllUsers);
+
+// Block or unblock a user
+router.patch('/users/:id/block', verifyToken, verifyAdmin, updateUserBlockStatus);
 
 export default router;
