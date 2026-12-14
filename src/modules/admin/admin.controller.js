@@ -105,3 +105,125 @@ export const updateCarStatus = async (req, res) => {
     });
   }
 };
+
+// Get all users for the admin dashboard
+export const getAllUsers = async (req, res) => {
+  try {
+    const usersCollection = getCollection("users");
+
+    const users = await usersCollection
+      .find(
+        {},
+        {
+          projection: {
+            _id: 1,
+            name: 1,
+            email: 1,
+            emailVerified: 1,
+            role: 1,
+            isBlocked: 1,
+            subscriptionPlan: 1,
+            createdAt: 1,
+            updatedAt: 1,
+          },
+        }
+      )
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    return res.status(200).send({
+      success: true,
+      message: "Users retrieved successfully.",
+      data: users,
+    });
+  } catch (error) {
+    console.error("Get all users error:", error);
+
+    return res.status(500).send({
+      success: false,
+      message: "Failed to retrieve users.",
+    });
+  }
+};
+
+export const updateUserBlockStatus = async (req, res) => {
+  try {
+    // 1. Validate user ID
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid user ID.",
+      });
+    }
+
+    // 2. Find the user
+    const usersCollection = getCollection("users");
+
+    const user = await usersCollection.findOne({
+      _id: new ObjectId(id),
+    });
+
+    if (!user) {
+      return res.status(404).send({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
+    // 3. Validate the requested block status
+    const { isBlocked } = req.body;
+
+    if (typeof isBlocked !== "boolean") {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid block status. Use true or false.",
+      });
+    }
+
+    // 4. Admin accounts are protected
+    if (user.role === "ADMIN") {
+      return res.status(403).send({
+        success: false,
+        message:
+          "Admin accounts cannot be blocked or unblocked through this endpoint.",
+      });
+    }
+
+    // 5. Update only if the role has not changed since lookup
+    const result = await usersCollection.updateOne(
+      {
+        _id: new ObjectId(id),
+        role: user.role,
+      },
+      {
+        $set: {
+          isBlocked,
+          updatedAt: new Date(),
+        },
+      }
+    );
+
+    if (result.modifiedCount === 0) {
+      return res.status(409).send({
+        success: false,
+        message: "User block status was not changed.",
+      });
+    }
+
+    return res.status(200).send({
+      success: true,
+      message: isBlocked
+        ? "User blocked successfully."
+        : "User unblocked successfully.",
+    });
+  } catch (error) {
+    console.error("Update user block status error:", error);
+
+    return res.status(500).send({
+      success: false,
+      message: "Failed to update user block status.",
+    });
+  }
+};
