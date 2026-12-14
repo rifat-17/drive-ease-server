@@ -227,3 +227,90 @@ export const updateUserBlockStatus = async (req, res) => {
     });
   }
 };
+
+// Get platform-wide statistics for the admin dashboard
+export const getAdminOverview = async (req, res) => {
+  try {
+    const usersCollection = getCollection("users");
+    const carsCollection = getCollection("cars");
+    const rentalsCollection = getCollection("rentals");
+
+    const [
+      totalUsers,
+      totalRenters,
+      totalOwners,
+      blockedUsers,
+      totalCars,
+      pendingCars,
+      availableCars,
+      rentalStats,
+    ] = await Promise.all([
+      usersCollection.countDocuments({}),
+      usersCollection.countDocuments({ role: "RENTER" }),
+      usersCollection.countDocuments({ role: "OWNER" }),
+      usersCollection.countDocuments({ isBlocked: true }),
+      carsCollection.countDocuments({}),
+      carsCollection.countDocuments({ status: "PENDING" }),
+      carsCollection.countDocuments({ status: "APPROVED", isActive: true }),
+      rentalsCollection
+        .aggregate([
+          {
+            $group: {
+              _id: "$status",
+              count: { $sum: 1 },
+              revenue: {
+                $sum: {
+                  $cond: [
+                    { $eq: ["$status", "COMPLETED"] },
+                    "$totalPrice",
+                    0,
+                  ],
+                },
+              },
+            },
+          },
+        ])
+        .toArray(),
+    ]);
+
+    const statusCount = (status) =>
+      rentalStats.find((item) => item._id === status)?.count || 0;
+
+    const totalRentals = rentalStats.reduce(
+      (total, item) => total + item.count,
+      0
+    );
+
+    const totalRevenue = rentalStats.reduce(
+      (total, item) => total + item.revenue,
+      0
+    );
+
+    return res.status(200).send({
+      success: true,
+      data: {
+        totalUsers,
+        totalRenters,
+        totalOwners,
+        blockedUsers,
+        totalCars,
+        pendingCars,
+        availableCars,
+        totalRentals,
+        pendingRentals: statusCount("PENDING"),
+        acceptedRentals: statusCount("ACCEPTED"),
+        completedRentals: statusCount("COMPLETED"),
+        cancelledRentals: statusCount("CANCELLED"),
+        rejectedRentals: statusCount("REJECTED"),
+        totalRevenue,
+      },
+    });
+  } catch (error) {
+    console.error("Get admin overview error:", error);
+
+    return res.status(500).send({
+      success: false,
+      message: "Failed to retrieve admin overview.",
+    });
+  }
+};
