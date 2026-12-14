@@ -61,7 +61,53 @@ export const createReview = async (req, res) => {
       });
     }
 
-    // TODO: Validate rating and comment, then insert the review.
+    // 6. Validate rating
+    const { rating, comment } = req.body;
+
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return res.status(400).send({
+        success: false,
+        message: "Rating must be an integer between 1 and 5.",
+      });
+    }
+
+    // 7. Validate comment
+    if (typeof comment !== "string") {
+      return res.status(400).send({
+        success: false,
+        message: "Comment must be between 1 and 1000 characters.",
+      });
+    }
+
+    const trimmedComment = comment.trim();
+
+    if (trimmedComment.length < 1 || trimmedComment.length > 1000) {
+      return res.status(400).send({
+        success: false,
+        message: "Comment must be between 1 and 1000 characters.",
+      });
+    }
+
+    // 8. Insert the review
+    const newReview = {
+      rentalId: new ObjectId(rentalId),
+      carId: rental.carId,
+      ownerId: rental.ownerId,
+      renterId,
+      rating,
+      comment: trimmedComment,
+      createdAt: new Date(),
+    };
+
+    const result = await reviewsCollection.insertOne(newReview);
+
+    return res.status(201).send({
+      success: true,
+      message: "Review submitted successfully.",
+      data: {
+        reviewId: result.insertedId,
+      },
+    });
   } catch (error) {
     console.error("Create review error:", error);
 
