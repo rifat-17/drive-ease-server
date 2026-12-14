@@ -302,6 +302,15 @@ export const getMyRentals = async (req, res) => {
         },
         { $unwind: { path: "$car", preserveNullAndEmptyArrays: true } },
         {
+          $lookup: {
+            from: "users",
+            localField: "ownerId",
+            foreignField: "_id",
+            as: "owner",
+          },
+        },
+        { $unwind: { path: "$owner", preserveNullAndEmptyArrays: true } },
+        {
           $project: {
             carId: 1,
             renterId: 1,
@@ -321,6 +330,10 @@ export const getMyRentals = async (req, res) => {
               year: "$car.year",
               images: "$car.images",
               pickupLocation: "$car.pickupLocation",
+            },
+            owner: {
+              name: "$owner.name",
+              email: "$owner.email",
             },
           },
         },
@@ -449,6 +462,183 @@ export const updateRentalStatus = async (req, res) => {
     return res.status(500).send({
       success: false,
       message: "Failed to update rental status.",
+    });
+  }
+};
+
+export const cancelRental = async (req, res) => {
+  try {
+    // 1. Validate rental ID
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid rental ID.",
+      });
+    }
+
+    // 2. Find the rental
+    const rentalsCollection = getCollection("rentals");
+
+    const rental = await rentalsCollection.findOne({
+      _id: new ObjectId(id),
+    });
+
+    if (!rental) {
+      return res.status(404).send({
+        success: false,
+        message: "Rental not found.",
+      });
+    }
+
+    // 3. Verify the rental belongs to the authenticated renter
+    const renterId = new ObjectId(req.user._id);
+
+    if (String(rental.renterId) !== String(renterId)) {
+      return res.status(403).send({
+        success: false,
+        message: "You are not authorized to cancel this rental.",
+      });
+    }
+
+    // 4. Only pending rentals can be cancelled
+    if (rental.status !== "PENDING") {
+      return res.status(400).send({
+        success: false,
+        message: "Only pending rentals can be cancelled.",
+      });
+    }
+
+    // 5. Cancel the rental with a conditional update
+    const result = await rentalsCollection.updateOne(
+      {
+        _id: new ObjectId(id),
+        renterId: new ObjectId(req.user._id),
+        status: "PENDING",
+      },
+      {
+        $set: { status: "CANCELLED" },
+      }
+    );
+
+    if (result.modifiedCount === 0) {
+      return res.status(409).send({
+        success: false,
+        message:
+          "Rental could not be cancelled. Its status may have changed.",
+      });
+    }
+
+    return res.status(200).send({
+      success: true,
+      message: "Rental cancelled successfully.",
+    });
+  } catch (error) {
+    console.error("Cancel rental error:", error);
+
+    return res.status(500).send({
+      success: false,
+      message: "Failed to cancel rental.",
+    });
+  }
+};
+
+export const completeRental = async (req, res) => {
+  try {
+    // 1. Validate rental ID
+    const { id } = req.params;
+
+    if (!ObjectId.isValid(id)) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid rental ID.",
+      });
+    }
+
+    // 2. Find the rental
+    const rentalsCollection = getCollection("rentals");
+
+    const rental = await rentalsCollection.findOne({
+      _id: new ObjectId(id),
+    });
+
+    if (!rental) {
+      return res.status(404).send({
+        success: false,
+        message: "Rental not found.",
+      });
+    }
+
+    // 3. Verify the rental belongs to the authenticated owner
+    const ownerId = new ObjectId(req.user._id);
+
+    if (String(rental.ownerId) !== String(ownerId)) {
+      return res.status(403).send({
+        success: false,
+        message: "You are not authorized to complete this rental.",
+      });
+    }
+
+    // 4. Only accepted rentals can be completed
+    if (rental.status !== "ACCEPTED") {
+      return res.status(400).send({
+        success: false,
+        message: "Only accepted rentals can be completed.",
+      });
+    }
+
+    // 5. Validate the return date
+    const returnDate = rental.returnDate;
+
+    if (!(returnDate instanceof Date) || Number.isNaN(returnDate.getTime())) {
+      return res.status(400).send({
+        success: false,
+        message: "Rental return date is invalid.",
+      });
+    }
+
+    const today = new Date();
+    today.setUTCHours(0, 0, 0, 0);
+
+    if (returnDate > today) {
+      return res.status(400).send({
+        success: false,
+        message: "Rental cannot be completed before its return date.",
+      });
+    }
+
+    // 6. Complete the rental with a conditional update
+    const result = await rentalsCollection.updateOne(
+      {
+        _id: new ObjectId(id),
+        ownerId: new ObjectId(req.user._id),
+        status: "ACCEPTED",
+        returnDate: { $lte: today },
+      },
+      {
+        $set: { status: "COMPLETED" },
+      }
+    );
+
+    if (result.modifiedCount === 0) {
+      return res.status(409).send({
+        success: false,
+        message:
+          "Rental could not be completed. Its status or return date may have changed.",
+      });
+    }
+
+    return res.status(200).send({
+      success: true,
+      message: "Rental completed successfully.",
+    });
+  } catch (error) {
+    console.error("Complete rental error:", error);
+
+    return res.status(500).send({
+      success: false,
+      message: "Failed to complete rental.",
     });
   }
 };

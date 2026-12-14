@@ -6,6 +6,8 @@ import {
   getOwnerRentalRequests,
   updateRentalStatus,
   getMyRentals,
+  cancelRental,
+  completeRental,
 } from "./rental.controller.js";
 
 import {
@@ -32,6 +34,12 @@ router.patch(
   verifyOwner,
   updateRentalStatus
 );
+
+// Cancel a pending rental request (Renter only)
+router.patch("/:id/cancel", verifyToken, verifyRenter, cancelRental);
+
+// Mark an accepted rental as completed (Owner only)
+router.patch("/:id/complete", verifyToken, verifyOwner, completeRental);
 
 
 export default router;
