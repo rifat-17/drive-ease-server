@@ -34,4 +34,9 @@ export async function ensureIndexes() {
     { rentalId: 1 },
     { unique: true }
   );
+
+  await getCollection("reviews").createIndex(
+    { carId: 1, createdAt: -1 },
+    { name: "reviews_carId_createdAt_idx" }
+  );
 }
