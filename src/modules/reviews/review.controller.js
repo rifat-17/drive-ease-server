@@ -157,6 +157,10 @@ export const getCarReviews = async (req, res) => {
     const pageSize = Math.min(limit, 50);
     const skip = (page - 1) * pageSize;
 
+    const totalReviews = await reviewsCollection.countDocuments({
+      carId: new ObjectId(carId),
+    });
+
     const reviews = await reviewsCollection
       .find({ carId: new ObjectId(carId) })
       .project({ _id: 0, rating: 1, comment: 1, createdAt: 1 })
@@ -168,6 +172,12 @@ export const getCarReviews = async (req, res) => {
     return res.status(200).send({
       success: true,
       data: reviews,
+      pagination: {
+        page,
+        limit: pageSize,
+        totalReviews,
+        totalPages: Math.ceil(totalReviews / pageSize),
+      },
     });
   } catch (error) {
     console.error("Get car reviews error:", error);
