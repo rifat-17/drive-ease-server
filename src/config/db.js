@@ -28,3 +28,10 @@ export function getDb() {
 export function getCollection(name) {
   return getDb().collection(name);
 }
+
+export async function ensureIndexes() {
+  await getCollection("reviews").createIndex(
+    { rentalId: 1 },
+    { unique: true }
+  );
+}

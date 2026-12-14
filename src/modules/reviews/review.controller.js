@@ -124,3 +124,57 @@ export const createReview = async (req, res) => {
     });
   }
 };
+
+// Get all reviews for a specific car
+export const getCarReviews = async (req, res) => {
+  try {
+    const { carId } = req.params;
+
+    if (!ObjectId.isValid(carId)) {
+      return res.status(400).send({
+        success: false,
+        message: "Invalid car ID.",
+      });
+    }
+
+    const reviewsCollection = getCollection("reviews");
+
+    const page = req.query.page === undefined ? 1 : Number(req.query.page);
+    const limit = req.query.limit === undefined ? 10 : Number(req.query.limit);
+
+    if (
+      !Number.isInteger(page) ||
+      page < 1 ||
+      !Number.isInteger(limit) ||
+      limit < 1
+    ) {
+      return res.status(400).send({
+        success: false,
+        message: "Page and limit must be positive integers.",
+      });
+    }
+
+    const pageSize = Math.min(limit, 50);
+    const skip = (page - 1) * pageSize;
+
+    const reviews = await reviewsCollection
+      .find({ carId: new ObjectId(carId) })
+      .project({ _id: 0, rating: 1, comment: 1, createdAt: 1 })
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(pageSize)
+      .toArray();
+
+    return res.status(200).send({
+      success: true,
+      data: reviews,
+    });
+  } catch (error) {
+    console.error("Get car reviews error:", error);
+
+    return res.status(500).send({
+      success: false,
+      message: "Failed to fetch car reviews.",
+    });
+  }
+};
