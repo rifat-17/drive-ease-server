@@ -5,6 +5,7 @@ import {
   updateCarStatus,
   getAllUsers,
   updateUserBlockStatus,
+  getAdminOverview,
 } from './admin.controller.js';
 import { verifyToken, verifyAdmin } from '../../middleware/auth.middleware.js';
 
@@ -21,5 +22,8 @@ router.get('/users', verifyToken, verifyAdmin, getAllUsers);
 
 // Block or unblock a user
 router.patch('/users/:id/block', verifyToken, verifyAdmin, updateUserBlockStatus);
+
+// Get platform-wide dashboard statistics
+router.get('/overview', verifyToken, verifyAdmin, getAdminOverview);
 
 export default router;
