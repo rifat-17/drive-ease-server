@@ -280,6 +280,108 @@ export const getOwnerRentalRequests = async (req, res) => {
 
 
 
+export const getMyRentals = async (req, res) => {
+  try {
+    const rentalsCollection = getCollection("rentals");
+
+    // Identify the authenticated renter
+    const renterId = new ObjectId(req.user._id);
+
+    const rentals = await rentalsCollection
+      .aggregate([
+        // 1. Get only this renter's rentals
+        {
+          $match: { renterId },
+        },
+
+        // 2. Sort newest rentals first
+        {
+          $sort: { createdAt: -1 },
+        },
+
+        // 3. Get car information
+        {
+          $lookup: {
+            from: "cars",
+            localField: "carId",
+            foreignField: "_id",
+            as: "car",
+          },
+        },
+
+        // 4. Get owner information
+        {
+          $lookup: {
+            from: "users",
+            localField: "ownerId",
+            foreignField: "_id",
+            as: "owner",
+          },
+        },
+
+        // 5. Convert lookup arrays into objects
+        {
+          $unwind: {
+            path: "$car",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+        {
+          $unwind: {
+            path: "$owner",
+            preserveNullAndEmptyArrays: true,
+          },
+        },
+
+        // 6. Return only the information we need
+        {
+          $project: {
+            carId: 1,
+            renterId: 1,
+            ownerId: 1,
+            pickupDate: 1,
+            returnDate: 1,
+            pickupTime: 1,
+            totalDays: 1,
+            dailyRate: 1,
+            totalPrice: 1,
+            message: 1,
+            status: 1,
+            createdAt: 1,
+
+            car: {
+              brand: "$car.brand",
+              model: "$car.model",
+              year: "$car.year",
+              images: "$car.images",
+              pickupLocation: "$car.pickupLocation",
+            },
+
+            owner: {
+              name: "$owner.name",
+              email: "$owner.email",
+              image: "$owner.image",
+            },
+          },
+        },
+      ])
+      .toArray();
+
+    return res.status(200).send({
+      success: true,
+      message: "Rentals retrieved successfully.",
+      data: rentals,
+    });
+  } catch (error) {
+    console.error("Get my rentals error:", error);
+
+    return res.status(500).send({
+      success: false,
+      message: "Failed to retrieve rentals.",
+    });
+  }
+};
+
 export const updateRentalStatus = async (req, res) => {
   try {
     const { id } = req.params;
