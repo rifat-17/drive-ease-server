@@ -109,6 +109,13 @@ export const createReview = async (req, res) => {
       },
     });
   } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).send({
+        success: false,
+        message: "You have already reviewed this rental.",
+      });
+    }
+
     console.error("Create review error:", error);
 
     return res.status(500).send({
